@@ -4,8 +4,12 @@ version = "0.1.0"
 description = "Shared NEXUS domain library"
 requires-python = ">=3.12"
 dependencies = [
+    "opentelemetry-api>=1.29",
+    "opentelemetry-exporter-otlp-proto-http>=1.29",
+    "opentelemetry-sdk>=1.29",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
+    "structlog>=25.1",
 ]
 
 [build-system]
