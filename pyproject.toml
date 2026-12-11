@@ -1,0 +1,62 @@
+[project]
+name = "nexus"
+version = "0.1.0"
+description = "Decision and change memory for engineering teams"
+requires-python = ">=3.12"
+dependencies = [
+    "nexus-api",
+    "nexus-core",
+    "nexus-worker",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nexus-api = { workspace = true }
+nexus-core = { workspace = true }
+nexus-worker = { workspace = true }
+
+[tool.uv.workspace]
+members = [
+    "packages/nexus_core",
+    "apps/api",
+    "apps/worker",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14",
+    "pre-commit>=4.1",
+    "pytest>=8.3",
+    "ruff>=0.9",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = [
+    "packages/nexus_core/src",
+    "apps/api/src",
+    "apps/worker/src",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nexus_core", "nexus_api", "nexus_worker"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+warn_unused_configs = true
+files = [
+    "packages/nexus_core/src",
+    "packages/nexus_core/tests",
+    "apps/api/src",
+    "apps/worker/src",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["packages/nexus_core/tests"]
