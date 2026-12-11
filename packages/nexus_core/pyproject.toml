@@ -3,7 +3,10 @@ name = "nexus-core"
 version = "0.1.0"
 description = "Shared NEXUS domain library"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.16,<0.12.0"]

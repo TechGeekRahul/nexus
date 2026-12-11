@@ -51,12 +51,18 @@ known-first-party = ["nexus_core", "nexus_api", "nexus_worker"]
 strict = true
 python_version = "3.12"
 warn_unused_configs = true
+plugins = ["pydantic.mypy"]
 files = [
     "packages/nexus_core/src",
     "packages/nexus_core/tests",
     "apps/api/src",
     "apps/worker/src",
 ]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["packages/nexus_core/tests"]
