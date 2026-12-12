@@ -14,8 +14,9 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 6 | Next.js app | Done |
 | 7 | Docker Compose and Makefile | Done |
 | 8 | GitHub Actions | Done |
+| 9 | Postgres tables for documents, chunks, decisions, actions, and the audit log | Done |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration.
 
 ## Layout
 
@@ -30,7 +31,8 @@ apps/worker              arq worker
 packages/nexus_core      Shared library
   config/                pydantic-settings
   observability/         JSON logs and optional OTLP export
-  db/migrations/         Alembic revisions, starting with pgvector
+  db/                    Relational models and Alembic revisions
+docs/adr/0001-postgres-schema.md
 deploy/                  Docker Compose and Dockerfiles
 .github/workflows/ci.yml Lint, types, and tests
 Makefile                 up, down, lint, test, migrate, eval
@@ -85,7 +87,7 @@ Apply migrations with the database URL from settings:
 uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head
 ```
 
-Postgres has to be running, and the database role needs permission to create extensions. The image used later is `pgvector/pgvector:pg16`, which provides the `vector` extension. This command does not create application tables. Preview the SQL without a database connection:
+Postgres has to be running, and the database role needs permission to create extensions. The image used later is `pgvector/pgvector:pg16`, which provides the `vector` extension. The same command creates the application tables. Preview the SQL without a database connection:
 
 ```bash
 uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head --sql

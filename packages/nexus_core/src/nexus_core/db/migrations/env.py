@@ -1,7 +1,7 @@
 """Alembic migration environment.
 
-The database URL comes from ``NEXUS_DATABASE_URL``. This environment does not
-import ORM models yet, so autogenerate has nothing to compare.
+The database URL comes from ``NEXUS_DATABASE_URL``. ``target_metadata`` is the
+relational schema, so later autogenerate diffs can see the models.
 """
 
 import asyncio
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from nexus_core.config import get_settings
 from nexus_core.db import escape_alembic_url
+from nexus_core.db.models import Base
 
 config = context.config
 
@@ -22,7 +23,7 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", escape_alembic_url(get_settings().database_url))
 
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

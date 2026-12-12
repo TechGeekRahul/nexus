@@ -20,7 +20,7 @@ const services = [
   },
   {
     name: "Database",
-    detail: "The first migration creates the pgvector extension. Tables come later.",
+    detail: "Migrations create the pgvector extension and the relational tables.",
   },
 ];
 

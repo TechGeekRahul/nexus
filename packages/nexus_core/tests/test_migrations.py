@@ -13,9 +13,8 @@ VERSIONS = (
 
 
 def _load_revision() -> Any:
-    scripts = [path for path in VERSIONS.glob("*.py") if path.name != "__init__.py"]
-    assert scripts == [VERSIONS / "0001_vector.py"]
-    spec = importlib.util.spec_from_file_location("revision_0001_vector", scripts[0])
+    path = VERSIONS / "0001_vector.py"
+    spec = importlib.util.spec_from_file_location("revision_0001_vector", path)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -34,8 +33,12 @@ def test_percent_encoded_url_survives_configparser() -> None:
 def test_upgrade_creates_the_vector_extension() -> None:
     revision = _load_revision()
     statements: list[str] = []
+    original = revision.op.execute
     revision.op.execute = statements.append
-    revision.upgrade()
+    try:
+        revision.upgrade()
+    finally:
+        revision.op.execute = original
     assert revision.revision == "0001_vector"
     assert revision.down_revision is None
     assert statements == ["CREATE EXTENSION IF NOT EXISTS vector"]
@@ -44,6 +47,10 @@ def test_upgrade_creates_the_vector_extension() -> None:
 def test_downgrade_drops_the_vector_extension() -> None:
     revision = _load_revision()
     statements: list[str] = []
+    original = revision.op.execute
     revision.op.execute = statements.append
-    revision.downgrade()
+    try:
+        revision.downgrade()
+    finally:
+        revision.op.execute = original
     assert statements == ["DROP EXTENSION IF EXISTS vector"]
