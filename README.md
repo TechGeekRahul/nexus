@@ -16,8 +16,9 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 8 | GitHub Actions | Done |
 | 9 | Postgres tables for documents, chunks, decisions, actions, and the audit log | Done |
 | 10 | Connector contract: normalized documents, resume cursors, webhook signatures | Done |
+| 11 | GitHub connector: webhook documents and issue sync | Done |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content. The GitHub connector maps issues, pull requests, reviews, comments, commits, and discussions from verified webhooks, and lists issues with a resume cursor. Pull requests inside the issues list are skipped. A `Retry-After` shorter than a minute is waited out; a longer one is returned to the caller.
 
 ## Layout
 
@@ -33,7 +34,7 @@ packages/nexus_core      Shared library
   config/                pydantic-settings
   observability/         JSON logs and optional OTLP export
   db/                    Relational models and Alembic revisions
-  connectors/            Source document contract and webhook signatures
+  connectors/            Document contract, webhook signatures, GitHub connector
 docs/adr/0001-postgres-schema.md
 deploy/                  Docker Compose and Dockerfiles
 .github/workflows/ci.yml Lint, types, and tests

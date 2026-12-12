@@ -7,10 +7,20 @@ from nexus_core.connectors.documents import (
     SyncedDocument,
     content_hash,
 )
+from nexus_core.connectors.github import (
+    GithubApiError,
+    GithubConnector,
+    GithubRateLimitError,
+    HttpxGithubTransport,
+)
 from nexus_core.connectors.signatures import verify_github_signature, verify_slack_signature
 
 __all__ = [
     "BaseConnector",
+    "GithubApiError",
+    "GithubConnector",
+    "GithubRateLimitError",
+    "HttpxGithubTransport",
     "InvalidWebhookSignature",
     "SourceAuthor",
     "SourceDocument",
