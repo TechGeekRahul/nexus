@@ -1,6 +1,6 @@
 # NEXUS
 
-Decision and change memory for engineering teams. The repository is built in small steps. Each step leaves lint, types, and tests passing.
+Decision and change memory for engineering teams. The repository is built in reviewable steps. Each step leaves lint, types, and tests passing.
 
 ## Where things stand
 
@@ -17,8 +17,9 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 9 | Postgres tables for documents, chunks, decisions, actions, and the audit log | Done |
 | 10 | Connector contract: normalized documents, resume cursors, webhook signatures | Done |
 | 11 | GitHub connector: webhook documents and issue sync | Done |
+| 12 | Document upserts, full GitHub sync, and the worker job | Done |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content. The GitHub connector maps issues, pull requests, reviews, comments, commits, and discussions from verified webhooks, and lists issues with a resume cursor. Pull requests inside the issues list are skipped. A `Retry-After` shorter than a minute is waited out; a longer one is returned to the caller.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content. The GitHub connector maps issues, pull requests, reviews, comments, commits, and discussions from verified webhooks. A full sync also lists those streams and writes each document before saving its cursor. Pull requests inside the issues list are skipped, and their reviews are read from the pull itself. A `Retry-After` shorter than a minute is waited out; a longer one stops the job after the last committed cursor. `NEXUS_GITHUB_TOKEN` is the token that sync uses. A source row's `config_json` carries `owner` and `repo`. The worker job is `sync_github`.
 
 ## Layout
 
@@ -35,6 +36,7 @@ packages/nexus_core      Shared library
   observability/         JSON logs and optional OTLP export
   db/                    Relational models and Alembic revisions
   connectors/            Document contract, webhook signatures, GitHub connector
+  ingestion/             Idempotent document upserts and stream sync
 docs/adr/0001-postgres-schema.md
 deploy/                  Docker Compose and Dockerfiles
 .github/workflows/ci.yml Lint, types, and tests

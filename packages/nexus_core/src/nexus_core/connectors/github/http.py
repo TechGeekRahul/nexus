@@ -44,6 +44,9 @@ class GithubTransport(Protocol):
         url: str,
         headers: Mapping[str, str],
         params: Mapping[str, str],
+        *,
+        method: str = "GET",
+        content: bytes | None = None,
     ) -> GithubHttpResponse: ...
 
 
@@ -62,11 +65,16 @@ class HttpxGithubTransport:
         url: str,
         headers: Mapping[str, str],
         params: Mapping[str, str],
+        *,
+        method: str = "GET",
+        content: bytes | None = None,
     ) -> GithubHttpResponse:
-        response = await self._client.get(
+        response = await self._client.request(
+            method,
             url,
             headers=dict(headers),
             params=dict(params) or None,
+            content=content,
         )
         lowered = {name.lower(): value for name, value in response.headers.items()}
         return GithubHttpResponse(response.status_code, response.content, lowered)

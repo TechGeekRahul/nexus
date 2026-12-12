@@ -32,6 +32,7 @@ def test_worker_settings_use_the_configured_queue() -> None:
     assert redis_settings.password == "secret"
     assert mapping["queue_name"] == "nexus:jobs"
     assert mapping["health_check_interval"] == HEALTH_CHECK_INTERVAL_SECONDS
+    assert [function.__name__ for function in mapping["functions"]] == ["ping", "sync_github"]
     assert f"{mapping['queue_name']}:health-check" == "nexus:jobs:health-check"
 
 
@@ -43,6 +44,16 @@ def test_imported_worker_class_matches_the_mapping() -> None:
 
 async def test_ping_returns_pong() -> None:
     assert await ping({}) == "pong"
+
+
+async def test_sync_github_requires_a_token() -> None:
+    from pydantic import SecretStr
+
+    from nexus_worker.sync_github import sync_github
+
+    settings = Settings(_env_file=None, github_token=SecretStr(""))
+    with pytest.raises(RuntimeError, match="token"):
+        await sync_github({"settings": settings}, "not-a-uuid")
 
 
 async def test_startup_logs_the_queue(capsys: pytest.CaptureFixture[str]) -> None:

@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     demo_repo: str = ""
     fernet_key: SecretStr = SecretStr("")
 
+    github_token: SecretStr = SecretStr("")
     github_webhook_secret: SecretStr = SecretStr("")
     github_app_id: str = ""
     github_app_private_key: SecretStr = SecretStr("")

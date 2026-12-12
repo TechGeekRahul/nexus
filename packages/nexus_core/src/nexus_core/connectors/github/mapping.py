@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from nexus_core.connectors.documents import SourceAuthor, SourceDocument
 from nexus_core.db.enums import DocumentKind
@@ -51,7 +51,7 @@ class GithubReview(BaseModel):
     body: str | None = None
     html_url: str | None = None
     user: GithubUser | None = None
-    submitted_at: datetime
+    submitted_at: datetime | None = None
     state: str | None = None
 
 
@@ -206,24 +206,14 @@ def _pull_request(payload: dict[str, Any], repo: str) -> tuple[SourceDocument, .
 
 def _review(payload: dict[str, Any], repo: str) -> tuple[SourceDocument, ...]:
     event = _ReviewEvent.model_validate(payload)
-    metadata: dict[str, Any] = {"pull_number": event.pull_request.number}
-    if event.review.state is not None:
-        metadata["state"] = event.review.state
-    return (
-        _document(
-            external_id=f"pr_review:{event.review.id}",
-            kind=DocumentKind.PR_REVIEW,
-            title=None,
-            body=event.review.body,
-            url=event.review.html_url,
-            author=_user_author(event.review.user),
-            created_at=event.review.submitted_at,
-            updated_at=event.review.submitted_at,
-            deleted=False,
-            repo=repo,
-            metadata=metadata,
-        ),
+    document = document_from_review_row(
+        event.review.model_dump(),
+        repo=repo,
+        pull_number=event.pull_request.number,
     )
+    if document is None:
+        return ()
+    return (document,)
 
 
 def _review_comment(payload: dict[str, Any], repo: str) -> tuple[SourceDocument, ...]:
@@ -408,3 +398,207 @@ def _blank(value: str | None) -> str | None:
     if value is None or value == "":
         return None
     return value
+
+
+class _GitActor(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    email: str | None = None
+    date: datetime | None = None
+
+
+class _ListedCommitBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    message: str | None = None
+    author: _GitActor | None = None
+    committer: _GitActor | None = None
+
+
+class ListedCommit(BaseModel):
+    """One row from the repository commits list."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    sha: str
+    html_url: str | None = None
+    commit: _ListedCommitBody
+    author: GithubUser | None = None
+
+
+class _DiscussionAuthor(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    login: str | None = None
+    database_id: int | None = Field(default=None, alias="databaseId")
+
+
+class DiscussionNode(BaseModel):
+    """One discussion from the GitHub GraphQL connection."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    database_id: int = Field(alias="databaseId")
+    number: int
+    title: str | None = None
+    body: str | None = None
+    url: str
+    created_at: datetime = Field(alias="createdAt")
+    updated_at: datetime = Field(alias="updatedAt")
+    author: _DiscussionAuthor | None = None
+
+
+def document_from_pull_row(item: object, *, repo: str) -> SourceDocument:
+    thread = _thread_row(item, "github pull list item is missing required fields")
+    return _thread_document(thread, kind=DocumentKind.PR, prefix="pr", repo=repo, deleted=False)
+
+
+def document_from_issue_comment_row(item: object, *, repo: str) -> SourceDocument:
+    comment, number = _comment_row(
+        item,
+        "issue_url",
+        "github issue comment is missing required fields",
+    )
+    return _comment_document(
+        comment,
+        kind=DocumentKind.ISSUE_COMMENT,
+        prefix="issue_comment",
+        repo=repo,
+        deleted=False,
+        metadata={"issue_number": number},
+    )
+
+
+def document_from_review_comment_row(item: object, *, repo: str) -> SourceDocument:
+    comment, number = _comment_row(
+        item,
+        "pull_request_url",
+        "github review comment is missing required fields",
+    )
+    return _comment_document(
+        comment,
+        kind=DocumentKind.PR_COMMENT,
+        prefix="pr_comment",
+        repo=repo,
+        deleted=False,
+        metadata={"pull_number": number},
+    )
+
+
+def document_from_review_row(item: object, *, repo: str, pull_number: int) -> SourceDocument | None:
+    if not isinstance(item, dict):
+        raise ValueError("github review is missing required fields")
+    try:
+        review = GithubReview.model_validate(item)
+    except ValidationError:
+        raise ValueError("github review is missing required fields") from None
+    if review.submitted_at is None:
+        return None
+    metadata: dict[str, Any] = {"pull_number": pull_number}
+    if review.state is not None:
+        metadata["state"] = review.state.lower()
+    return _document(
+        external_id=f"pr_review:{review.id}",
+        kind=DocumentKind.PR_REVIEW,
+        title=None,
+        body=review.body,
+        url=review.html_url,
+        author=_user_author(review.user),
+        created_at=review.submitted_at,
+        updated_at=review.submitted_at,
+        deleted=False,
+        repo=repo,
+        metadata=metadata,
+    )
+
+
+def document_from_commit_row(item: object, *, repo: str) -> SourceDocument:
+    if not isinstance(item, dict):
+        raise ValueError("github commit is missing required fields")
+    try:
+        commit = ListedCommit.model_validate(item)
+    except ValidationError:
+        raise ValueError("github commit is missing required fields") from None
+    author_date = None if commit.commit.author is None else commit.commit.author.date
+    committer_date = None if commit.commit.committer is None else commit.commit.committer.date
+    created_at = author_date or committer_date
+    updated_at = committer_date or author_date
+    if created_at is None or updated_at is None:
+        raise ValueError("github commit is missing required fields")
+    message = _blank(commit.commit.message)
+    title = None if message is None else message.split("\n", 1)[0]
+    email = None if commit.commit.author is None else commit.commit.author.email
+    author = _user_author(commit.author)
+    if author is None and email:
+        author = SourceAuthor(source="github", external_id=email, handle=None)
+    return _document(
+        external_id=f"commit:{commit.sha}",
+        kind=DocumentKind.COMMIT,
+        title=title,
+        body=message,
+        url=commit.html_url,
+        author=author,
+        created_at=created_at,
+        updated_at=updated_at,
+        deleted=False,
+        repo=repo,
+        metadata={},
+    )
+
+
+def document_from_discussion_node(item: object, *, repo: str) -> SourceDocument:
+    if not isinstance(item, dict):
+        raise ValueError("github discussion is missing required fields")
+    try:
+        discussion = DiscussionNode.model_validate(item)
+    except ValidationError:
+        raise ValueError("github discussion is missing required fields") from None
+    author: SourceAuthor | None = None
+    if discussion.author is not None:
+        external_id = (
+            str(discussion.author.database_id)
+            if discussion.author.database_id is not None
+            else discussion.author.login
+        )
+        if external_id:
+            author = SourceAuthor(
+                source="github",
+                external_id=external_id,
+                handle=discussion.author.login,
+            )
+    return _document(
+        external_id=f"discussion:{discussion.database_id}",
+        kind=DocumentKind.DISCUSSION,
+        title=discussion.title,
+        body=discussion.body,
+        url=discussion.url,
+        author=author,
+        created_at=discussion.created_at,
+        updated_at=discussion.updated_at,
+        deleted=False,
+        repo=repo,
+        metadata={"number": discussion.number},
+    )
+
+
+def _thread_row(item: object, message: str) -> GithubThread:
+    if not isinstance(item, dict):
+        raise ValueError(message)
+    try:
+        return GithubThread.model_validate(item)
+    except ValidationError:
+        raise ValueError(message) from None
+
+
+def _comment_row(item: object, url_key: str, message: str) -> tuple[GithubComment, int]:
+    if not isinstance(item, dict):
+        raise ValueError(message)
+    parent_url = item.get(url_key)
+    if not isinstance(parent_url, str):
+        raise ValueError(message)
+    try:
+        comment = GithubComment.model_validate(item)
+        number = int(parent_url.rstrip("/").rsplit("/", 1)[-1])
+    except (ValidationError, ValueError):
+        raise ValueError(message) from None
+    return comment, number

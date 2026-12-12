@@ -32,15 +32,19 @@ REPO = "acme/billing"
 class ScriptedTransport:
     def __init__(self, responses: list[GithubHttpResponse]) -> None:
         self.responses = list(responses)
-        self.calls: list[tuple[str, dict[str, str], dict[str, str]]] = []
+        self.calls: list[tuple[str, dict[str, str], dict[str, str], str]] = []
 
     async def request(
         self,
         url: str,
         headers: Mapping[str, str],
         params: Mapping[str, str],
+        *,
+        method: str = "GET",
+        content: bytes | None = None,
     ) -> GithubHttpResponse:
-        self.calls.append((url, dict(headers), dict(params)))
+        del content
+        self.calls.append((url, dict(headers), dict(params), method))
         if not self.responses:
             raise AssertionError("unexpected github request")
         return self.responses.pop(0)
@@ -119,6 +123,19 @@ def _issue_row(issue_id: int, updated: str, *, pull: bool = False) -> dict[str, 
     if pull:
         row["pull_request"] = {"url": f"https://api.github.com/repos/{REPO}/pulls/1"}
     return row
+
+
+def _listed_commit(sha: str, when: str) -> dict[str, object]:
+    return {
+        "sha": sha,
+        "html_url": f"https://github.com/{REPO}/commit/{sha}",
+        "commit": {
+            "message": f"Commit {sha}",
+            "author": {"email": "ada@example.com", "date": when},
+            "committer": {"email": "ada@example.com", "date": when},
+        },
+        "author": {"id": 7, "login": "ada"},
+    }
 
 
 def _json_response(payload: object, link: str | None = None) -> GithubHttpResponse:
@@ -448,6 +465,110 @@ async def test_server_error_backs_off_then_succeeds() -> None:
     assert [item async for item in connector.backfill()] == []
     assert len(sleeps) == 1
     assert 0.5 <= sleeps[0] <= 1.0
+
+
+async def test_issue_comments_use_since_and_the_parent_number() -> None:
+    comment = _comment(3)
+    comment["issue_url"] = "https://api.github.com/repos/acme/billing/issues/10"
+    transport = ScriptedTransport([_json_response([comment])])
+    connector = _connector(transport)
+    synced = [
+        item async for item in connector.iter_stream("issue_comments", "2026-03-01T12:00:00Z")
+    ]
+    assert synced[0].document.external_id == "issue_comment:3"
+    assert synced[0].document.metadata == {"issue_number": 10}
+    assert transport.calls[0][2]["since"] == "2026-03-01T11:59:59Z"
+    assert transport.calls[0][0].endswith("/issues/comments")
+
+
+async def test_pulls_skip_older_rows_and_include_reviews() -> None:
+    old = _thread("pull", 3)
+    old["updated_at"] = "2026-03-01T11:00:00Z"
+    current = _thread("pull", 4)
+    current["updated_at"] = "2026-03-01T12:05:00Z"
+    review = {
+        "id": 8,
+        "body": "Looks right.",
+        "html_url": "https://github.com/acme/billing/pull/4#pullrequestreview-8",
+        "user": {"id": 7, "login": "ada"},
+        "submitted_at": "2026-03-01T12:06:00Z",
+        "state": "APPROVED",
+    }
+    transport = ScriptedTransport([_json_response([old, current]), _json_response([review])])
+    connector = _connector(transport)
+    synced = [item async for item in connector.iter_stream("pulls", "2026-03-01T12:00:00Z")]
+    assert [item.document.external_id for item in synced] == ["pr:4", "pr_review:8"]
+    assert synced[1].document.metadata["state"] == "approved"
+    assert transport.calls[1][0].endswith("/pulls/4/reviews")
+    assert len(transport.calls) == 2
+
+
+async def test_commit_cursor_stays_on_the_page_until_the_walk_finishes() -> None:
+    first = "https://api.github.com/repositories/1/commits?page=2"
+    transport = ScriptedTransport(
+        [
+            _json_response(
+                [
+                    _listed_commit("aaa", "2026-03-01T12:00:03Z"),
+                    _listed_commit("bbb", "2026-03-01T12:00:02Z"),
+                ],
+                link=f'<{first}>; rel="next"',
+            ),
+            _json_response([_listed_commit("ccc", "2026-03-01T12:00:01Z")]),
+        ]
+    )
+    connector = _connector(transport)
+    synced = [item async for item in connector.iter_stream("commits", None)]
+    pending = json.loads(synced[0].cursor)
+    finished = json.loads(synced[-1].cursor)
+    assert pending["mode"] == "pending"
+    assert pending["time"] == "2026-03-01T12:00:03Z"
+    assert pending["url"].endswith("/commits")
+    assert finished == {"mode": "time", "time": "2026-03-01T12:00:03Z"}
+    assert [item.document.external_id for item in synced] == [
+        "commit:aaa",
+        "commit:bbb",
+        "commit:ccc",
+    ]
+
+
+async def test_discussions_come_from_graphql() -> None:
+    payload = {
+        "data": {
+            "repository": {
+                "discussions": {
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                    "nodes": [
+                        {
+                            "databaseId": 2,
+                            "number": 2,
+                            "title": "Retry policy",
+                            "body": "Three attempts.",
+                            "url": "https://github.com/acme/billing/discussions/2",
+                            "createdAt": "2026-03-01T12:00:00Z",
+                            "updatedAt": "2026-03-01T12:08:00Z",
+                            "author": {"login": "ada", "databaseId": 7},
+                        }
+                    ],
+                }
+            }
+        }
+    }
+    transport = ScriptedTransport([_json_response(payload)])
+    connector = _connector(transport)
+    synced = [item async for item in connector.iter_stream("discussions", None)]
+    assert synced[0].document.kind is DocumentKind.DISCUSSION
+    assert synced[0].document.external_id == "discussion:2"
+    assert synced[0].document.author is not None
+    assert synced[0].document.author.external_id == "7"
+    assert transport.calls[0][3] == "POST"
+    assert transport.calls[0][0].endswith("/graphql")
+
+
+def test_unknown_stream_is_rejected() -> None:
+    connector = _connector(ScriptedTransport([]))
+    with pytest.raises(ValueError, match="unknown github stream"):
+        connector.iter_stream("stars", None)
 
 
 async def test_httpx_transport_reads_the_response_without_following_away() -> None:
