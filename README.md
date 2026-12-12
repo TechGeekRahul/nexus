@@ -11,11 +11,11 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 3 | FastAPI `/healthz` and `/readyz`, JSON logs, OpenTelemetry off by default | Done |
 | 4 | arq worker | Done |
 | 5 | Alembic migration for pgvector | Done |
-| 6 | Next.js app | Next |
-| 7 | Docker Compose and Makefile | Not started |
+| 6 | Next.js app | Done |
+| 7 | Docker Compose and Makefile | Next |
 | 8 | GitHub Actions | Not started |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later.
 
 ## Layout
 
@@ -23,6 +23,7 @@ The API serves liveness and readiness. The worker runs background jobs through a
 apps/api                 FastAPI service
   /healthz               process is up
   /readyz                Postgres, Neo4j, and Redis
+apps/web                 Next.js placeholder
 apps/worker              arq worker
   queue                  NEXUS_REDIS_QUEUE_NAME (default nexus:arq)
   health key             {queue}:health-check, refreshed every 10 seconds
@@ -85,4 +86,21 @@ Postgres has to be running, and the database role needs permission to create ext
 
 ```bash
 uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head --sql
+```
+
+Run the web app:
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+It serves http://localhost:3000. The page links to the API at `NEXT_PUBLIC_API_URL`, or `http://localhost:8000` when that variable is unset. Set the variable in `apps/web/.env.local`. Web checks are separate from the Python workspace:
+
+```bash
+cd apps/web
+npm run lint
+npm run typecheck
+npm test
 ```
