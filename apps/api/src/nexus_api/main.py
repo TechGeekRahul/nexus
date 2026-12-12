@@ -9,6 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from nexus_api.resources import Resources
 from nexus_api.routes.health import router as health_router
+from nexus_api.routes.slack import router as slack_router
 from nexus_core.config import get_settings
 from nexus_core.observability import setup_logging, setup_telemetry
 
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="NEXUS", lifespan=lifespan)
     app.add_middleware(AccessLogMiddleware)
     app.include_router(health_router)
+    app.include_router(slack_router)
     if settings.otel_enabled:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
