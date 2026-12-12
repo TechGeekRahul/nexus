@@ -9,13 +9,13 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 1 | uv workspace: `nexus-core`, `nexus-api`, `nexus-worker`. Ruff, mypy, pytest, pre-commit | Done |
 | 2 | `nexus_core.config.Settings` and `.env.example` | Done |
 | 3 | FastAPI `/healthz` and `/readyz`, JSON logs, OpenTelemetry off by default | Done |
-| 4 | arq worker | Next |
-| 5 | Alembic migration for pgvector | Not started |
+| 4 | arq worker | Done |
+| 5 | Alembic migration for pgvector | Next |
 | 6 | Next.js app | Not started |
 | 7 | Docker Compose and Makefile | Not started |
 | 8 | GitHub Actions | Not started |
 
-`apps/worker` is still a package with no service code. The API serves liveness and readiness. Shared configuration and logging live in `packages/nexus_core`.
+The API serves liveness and readiness. The worker runs background jobs through arq. Shared configuration and logging live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports.
 
 ## Layout
 
@@ -23,7 +23,9 @@ Decision and change memory for engineering teams. The repository is built in sma
 apps/api                 FastAPI service
   /healthz               process is up
   /readyz                Postgres, Neo4j, and Redis
-apps/worker              arq worker (package only)
+apps/worker              arq worker
+  queue                  NEXUS_REDIS_QUEUE_NAME (default nexus:arq)
+  health key             {queue}:health-check, refreshed every 10 seconds
 packages/nexus_core      Shared library
   config/                pydantic-settings
   observability/         JSON logs and optional OTLP export
@@ -57,3 +59,17 @@ uv run --package nexus-api uvicorn nexus_api.main:app --host 127.0.0.1 --port 80
 ```
 
 `/healthz` returns `{"status":"ok"}` when the process is up. `/readyz` returns 200 only when Postgres, Neo4j, and Redis all answer. A failed check reports the exception type, not the exception text. Logs are JSON on stderr. Set `NEXUS_OTEL_ENABLED=true` to export traces and metrics to `NEXUS_OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+Run the worker against the same Redis URL:
+
+```bash
+uv run --package nexus-worker arq nexus_worker.settings.WorkerSettings
+```
+
+The worker writes `{queue}:health-check` every 10 seconds. That key expires one second later, so a missing key means the process is not running. Check it with:
+
+```bash
+uv run --package nexus-worker python -m nexus_worker.healthcheck
+```
+
+The command exits 0 when the key is present and 1 when it is not. Redis has to be running for both commands. The included job is `ping`, which returns `pong`.

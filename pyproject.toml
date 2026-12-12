@@ -60,6 +60,7 @@ files = [
     "apps/api/src",
     "apps/api/tests",
     "apps/worker/src",
+    "apps/worker/tests",
 ]
 
 [tool.pydantic-mypy]
@@ -73,4 +74,5 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = [
     "packages/nexus_core/tests",
     "apps/api/tests",
+    "apps/worker/tests",
 ]

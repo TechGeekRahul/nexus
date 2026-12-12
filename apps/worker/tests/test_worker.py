@@ -1,0 +1,70 @@
+"""Worker settings and the Redis health-check entrypoint."""
+
+import json
+from typing import Any
+
+import pytest
+from arq.connections import RedisSettings
+
+from nexus_core.config import Settings
+from nexus_worker.healthcheck import main
+from nexus_worker.settings import (
+    HEALTH_CHECK_INTERVAL_SECONDS,
+    WorkerSettings,
+    ping,
+    startup,
+    worker_settings,
+)
+
+
+def test_worker_settings_use_the_configured_queue() -> None:
+    settings = Settings(
+        _env_file=None,
+        redis_url="redis://:secret@localhost:6379/2",
+        redis_queue_name="nexus:jobs",
+    )
+    mapping = worker_settings(settings)
+    redis_settings = mapping["redis_settings"]
+    assert isinstance(redis_settings, RedisSettings)
+    assert redis_settings.host == "localhost"
+    assert redis_settings.port == 6379
+    assert redis_settings.database == 2
+    assert redis_settings.password == "secret"
+    assert mapping["queue_name"] == "nexus:jobs"
+    assert mapping["health_check_interval"] == HEALTH_CHECK_INTERVAL_SECONDS
+    assert f"{mapping['queue_name']}:health-check" == "nexus:jobs:health-check"
+
+
+def test_imported_worker_class_matches_the_mapping() -> None:
+    mapping = worker_settings()
+    for key, value in mapping.items():
+        assert getattr(WorkerSettings, key) == value
+
+
+async def test_ping_returns_pong() -> None:
+    assert await ping({}) == "pong"
+
+
+async def test_startup_logs_the_queue(capsys: pytest.CaptureFixture[str]) -> None:
+    ctx: dict[str, Any] = {}
+    await startup(ctx)
+    captured = capsys.readouterr()
+    payload = json.loads(captured.err.strip().splitlines()[-1])
+    assert payload["event"] == "worker_startup"
+    assert payload["queue"] == ctx["settings"].redis_queue_name
+    assert "secret" not in captured.err
+
+
+def test_healthcheck_returns_the_arq_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_check(settings: dict[str, Any]) -> int:
+        seen.update(settings)
+        return 0
+
+    monkeypatch.setattr("nexus_worker.healthcheck.check_health", fake_check)
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 0
+    assert seen["queue_name"] == worker_settings()["queue_name"]
+    assert seen["health_check_interval"] == HEALTH_CHECK_INTERVAL_SECONDS

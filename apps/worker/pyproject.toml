@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "NEXUS background worker"
 requires-python = ">=3.12"
 dependencies = [
+    "arq>=0.26",
     "nexus-core",
 ]
 
