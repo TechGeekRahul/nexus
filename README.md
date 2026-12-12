@@ -12,10 +12,10 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 4 | arq worker | Done |
 | 5 | Alembic migration for pgvector | Done |
 | 6 | Next.js app | Done |
-| 7 | Docker Compose and Makefile | Next |
-| 8 | GitHub Actions | Not started |
+| 7 | Docker Compose and Makefile | Done |
+| 8 | GitHub Actions | Next |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`.
 
 ## Layout
 
@@ -31,6 +31,8 @@ packages/nexus_core      Shared library
   config/                pydantic-settings
   observability/         JSON logs and optional OTLP export
   db/migrations/         Alembic revisions, starting with pgvector
+deploy/                  Docker Compose and Dockerfiles
+Makefile                 up, down, lint, test, migrate, eval
 pyproject.toml           Workspace, ruff, mypy, pytest
 .env.example             Every NEXUS_ variable
 ```
@@ -103,4 +105,23 @@ cd apps/web
 npm run lint
 npm run typecheck
 npm test
+```
+
+Docker and GNU Make run the full stack. `make up` builds and starts Postgres with pgvector, Neo4j, Redis, the API, the worker, and the web app. It does not start Langfuse.
+
+```bash
+make up
+make logs
+make migrate
+make down
+```
+
+Published ports are 5432, 7474, 7687, 6379, 8000, and 3000. Inside the containers, the API and worker use the service hostnames `postgres`, `neo4j`, and `redis`. The web page still calls `http://localhost:8000`, because the browser runs on the host. Ollama on the host is reached at `host.docker.internal`.
+
+`make lint`, `make typecheck`, and `make test` run the Python checks and the web checks. `make eval` writes a placeholder report under `evals/reports/` and does not enforce thresholds.
+
+Langfuse uses its own Postgres, Redis, ClickHouse, and MinIO. The UI is at http://localhost:3001. MinIO is at http://127.0.0.1:9090. Those ports do not overlap the NEXUS services, and the Langfuse database is not the NEXUS database.
+
+```bash
+make observability
 ```
