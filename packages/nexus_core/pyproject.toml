@@ -7,6 +7,7 @@ dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
     "httpx>=0.28",
+    "litellm>=1.74",
     "opentelemetry-api>=1.29",
     "opentelemetry-exporter-otlp-proto-http>=1.29",
     "opentelemetry-sdk>=1.29",

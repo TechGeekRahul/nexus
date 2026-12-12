@@ -19,8 +19,9 @@ Decision and change memory for engineering teams. The repository is built in rev
 | 11 | GitHub connector: webhook documents and issue sync | Done |
 | 12 | Document upserts, full GitHub sync, and the worker job | Done |
 | 13 | Slack connector: event webhook, channel history, and thread replies | Done |
+| 14 | Chunking, embeddings, and hybrid retrieval | Done |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content. The GitHub connector maps issues, pull requests, reviews, comments, commits, and discussions from verified webhooks. A full sync also lists those streams and writes each document before saving its cursor. Pull requests inside the issues list are skipped, and their reviews are read from the pull itself. A `Retry-After` shorter than a minute is waited out; a longer one stops the job after the last committed cursor. `NEXUS_GITHUB_TOKEN` is the token that sync uses. A source row's `config_json` carries `owner` and `repo`. The worker job is `sync_github`. The Slack connector reads public and private channels, then the replies on each thread. History is newest first, and the cursor stays on the current page until that page and its replies are saved. `NEXUS_SLACK_BOT_TOKEN` is the token that sync uses. `NEXUS_SLACK_SIGNING_SECRET` checks Events API deliveries at `POST /webhooks/slack` before the body is parsed. A Slack source row's `config_json` carries `team_id` and, optionally, `channels`. The worker job is `sync_slack`.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. Migrations create the `vector` extension and the relational tables. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`. The second migration creates the relational tables. `chunks.embedding` is `vector(768)`, matching the default local embedding model. Neo4j is not in that migration. Connectors yield `SourceDocument` values and a cursor to store after each one is saved. `content_hash` covers kind, title, and body, so an unchanged document can skip re-embedding. GitHub and Slack webhook signatures are checked before the body is read as content. The GitHub connector maps issues, pull requests, reviews, comments, commits, and discussions from verified webhooks. A full sync also lists those streams and writes each document before saving its cursor. Pull requests inside the issues list are skipped, and their reviews are read from the pull itself. A `Retry-After` shorter than a minute is waited out; a longer one stops the job after the last committed cursor. `NEXUS_GITHUB_TOKEN` is the token that sync uses. A source row's `config_json` carries `owner` and `repo`. The worker job is `sync_github`. The Slack connector reads public and private channels, then the replies on each thread. History is newest first, and the cursor stays on the current page until that page and its replies are saved. `NEXUS_SLACK_BOT_TOKEN` is the token that sync uses. `NEXUS_SLACK_SIGNING_SECRET` checks Events API deliveries at `POST /webhooks/slack` before the body is parsed. A Slack source row's `config_json` carries `team_id` and, optionally, `channels`. The worker job is `sync_slack`. Changed documents are split into chunks and embedded with the `nexus-embed` model. Unchanged text is not embedded again, and a deleted document loses its chunks. Hybrid search reads pgvector and full text inside the caller's ACL, fuses the two lists with reciprocal rank fusion, then reranks with `nexus-rerank`. The worker job is `index_source`. Text sent to a non-Ollama model is redacted first.
 
 ## Layout
 
@@ -37,7 +38,10 @@ packages/nexus_core      Shared library
   observability/         JSON logs and optional OTLP export
   db/                    Relational models and Alembic revisions
   connectors/            Document contract, webhook signatures, GitHub and Slack
-  ingestion/             Idempotent document upserts and stream sync
+  ingestion/             Upserts, cursors, chunking, and indexing
+  retrieval/             Hybrid search with ACL filters
+  llm/                   Embeddings and reranking through LiteLLM
+  guardrails/            Redaction before external models
 docs/adr/0001-postgres-schema.md
 deploy/                  Docker Compose and Dockerfiles
 .github/workflows/ci.yml Lint, types, and tests
@@ -85,7 +89,7 @@ The worker writes `{queue}:health-check` every 10 seconds. That key expires one 
 uv run --package nexus-worker python -m nexus_worker.healthcheck
 ```
 
-The command exits 0 when the key is present and 1 when it is not. Redis has to be running for both commands. The included jobs are `ping`, which returns `pong`, plus `sync_github` and `sync_slack`.
+The command exits 0 when the key is present and 1 when it is not. Redis has to be running for both commands. The included jobs are `ping`, which returns `pong`, plus `sync_github`, `sync_slack`, and `index_source`.
 
 Apply migrations with the database URL from settings:
 

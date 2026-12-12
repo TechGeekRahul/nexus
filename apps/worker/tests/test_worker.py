@@ -36,6 +36,7 @@ def test_worker_settings_use_the_configured_queue() -> None:
         "ping",
         "sync_github",
         "sync_slack",
+        "index_source",
     ]
     assert f"{mapping['queue_name']}:health-check" == "nexus:jobs:health-check"
 
@@ -58,6 +59,14 @@ async def test_sync_github_requires_a_token() -> None:
     settings = Settings(_env_file=None, github_token=SecretStr(""))
     with pytest.raises(RuntimeError, match="token"):
         await sync_github({"settings": settings}, "not-a-uuid")
+
+
+async def test_index_source_requires_a_uuid() -> None:
+    from nexus_worker.index_source import index_source
+
+    settings = Settings(_env_file=None)
+    with pytest.raises(RuntimeError, match="uuid"):
+        await index_source({"settings": settings}, "not-a-uuid")
 
 
 async def test_sync_slack_requires_a_token() -> None:
