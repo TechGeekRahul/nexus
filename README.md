@@ -10,12 +10,12 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 2 | `nexus_core.config.Settings` and `.env.example` | Done |
 | 3 | FastAPI `/healthz` and `/readyz`, JSON logs, OpenTelemetry off by default | Done |
 | 4 | arq worker | Done |
-| 5 | Alembic migration for pgvector | Next |
-| 6 | Next.js app | Not started |
+| 5 | Alembic migration for pgvector | Done |
+| 6 | Next.js app | Next |
 | 7 | Docker Compose and Makefile | Not started |
 | 8 | GitHub Actions | Not started |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. Shared configuration and logging live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports.
+The API serves liveness and readiness. The worker runs background jobs through arq. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later.
 
 ## Layout
 
@@ -29,6 +29,7 @@ apps/worker              arq worker
 packages/nexus_core      Shared library
   config/                pydantic-settings
   observability/         JSON logs and optional OTLP export
+  db/migrations/         Alembic revisions, starting with pgvector
 pyproject.toml           Workspace, ruff, mypy, pytest
 .env.example             Every NEXUS_ variable
 ```
@@ -73,3 +74,15 @@ uv run --package nexus-worker python -m nexus_worker.healthcheck
 ```
 
 The command exits 0 when the key is present and 1 when it is not. Redis has to be running for both commands. The included job is `ping`, which returns `pong`.
+
+Apply migrations with the database URL from settings:
+
+```bash
+uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head
+```
+
+Postgres has to be running, and the database role needs permission to create extensions. The image used later is `pgvector/pgvector:pg16`, which provides the `vector` extension. This command does not create application tables. Preview the SQL without a database connection:
+
+```bash
+uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head --sql
+```

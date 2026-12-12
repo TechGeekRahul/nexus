@@ -4,11 +4,14 @@ version = "0.1.0"
 description = "Shared NEXUS domain library"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14",
+    "asyncpg>=0.30",
     "opentelemetry-api>=1.29",
     "opentelemetry-exporter-otlp-proto-http>=1.29",
     "opentelemetry-sdk>=1.29",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
+    "sqlalchemy[asyncio]>=2.0.36",
     "structlog>=25.1",
 ]
 
