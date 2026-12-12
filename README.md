@@ -13,9 +13,9 @@ Decision and change memory for engineering teams. The repository is built in sma
 | 5 | Alembic migration for pgvector | Done |
 | 6 | Next.js app | Done |
 | 7 | Docker Compose and Makefile | Done |
-| 8 | GitHub Actions | Next |
+| 8 | GitHub Actions | Done |
 
-The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`.
+The API serves liveness and readiness. The worker runs background jobs through arq. The web app is a placeholder. Shared configuration, logging, and migrations live in `packages/nexus_core`. Redis stays below 6 because that is what arq 0.28 supports. The only migration so far creates the `vector` extension. Tables come later. Docker Compose runs that stack. Langfuse is a separate profile and does not start with `make up`. GitHub Actions runs the Python and web checks on every pull request and on pushes to `main`.
 
 ## Layout
 
@@ -32,6 +32,7 @@ packages/nexus_core      Shared library
   observability/         JSON logs and optional OTLP export
   db/migrations/         Alembic revisions, starting with pgvector
 deploy/                  Docker Compose and Dockerfiles
+.github/workflows/ci.yml Lint, types, and tests
 Makefile                 up, down, lint, test, migrate, eval
 pyproject.toml           Workspace, ruff, mypy, pytest
 .env.example             Every NEXUS_ variable
@@ -125,3 +126,5 @@ Langfuse uses its own Postgres, Redis, ClickHouse, and MinIO. The UI is at http:
 ```bash
 make observability
 ```
+
+GitHub Actions runs `.github/workflows/ci.yml` on pull requests and on pushes to `main`. The Python job uses uv 0.11.16 and Python 3.12. The web job uses Node 22. Both jobs run the same checks as `make lint`, `make typecheck`, and `make test`. The workflow does not start Docker or enforce eval thresholds.
