@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.30",
     "httpx>=0.28",
     "litellm>=1.74",
+    "neo4j>=5.27",
     "opentelemetry-api>=1.29",
     "opentelemetry-exporter-otlp-proto-http>=1.29",
     "opentelemetry-sdk>=1.29",
