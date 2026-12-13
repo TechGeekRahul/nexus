@@ -152,6 +152,7 @@ def test_deleted_document_retracts_and_does_not_write_facts() -> None:
     writes = writes_for(source)
     assert len(writes) == 1
     assert "valid_to" in writes[0].cypher
+    assert "Decision" in writes[0].cypher
     assert "UNIQUEBODY" not in _serialized(writes)
 
 

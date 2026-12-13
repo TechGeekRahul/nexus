@@ -13,6 +13,7 @@ from arq.connections import RedisSettings
 
 from nexus_core.config import Settings, get_settings
 from nexus_core.observability import setup_logging, setup_telemetry
+from nexus_worker.extract_decisions import extract_decisions
 from nexus_worker.index_source import index_source
 from nexus_worker.project_source import project_source
 from nexus_worker.sync_github import sync_github
@@ -45,7 +46,14 @@ def worker_settings(settings: Settings | None = None) -> dict[str, Any]:
     """Build the mapping arq accepts as worker settings."""
     resolved = settings if settings is not None else get_settings()
     return {
-        "functions": [ping, sync_github, sync_slack, index_source, project_source],
+        "functions": [
+            ping,
+            sync_github,
+            sync_slack,
+            index_source,
+            project_source,
+            extract_decisions,
+        ],
         "on_startup": startup,
         "on_shutdown": shutdown,
         "redis_settings": RedisSettings.from_dsn(resolved.redis_url),

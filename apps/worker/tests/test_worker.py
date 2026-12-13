@@ -38,6 +38,7 @@ def test_worker_settings_use_the_configured_queue() -> None:
         "sync_slack",
         "index_source",
         "project_source",
+        "extract_decisions",
     ]
     assert f"{mapping['queue_name']}:health-check" == "nexus:jobs:health-check"
 
@@ -76,6 +77,14 @@ async def test_project_source_requires_a_uuid() -> None:
     settings = Settings(_env_file=None)
     with pytest.raises(RuntimeError, match="uuid"):
         await project_source({"settings": settings}, "not-a-uuid")
+
+
+async def test_extract_decisions_requires_a_uuid() -> None:
+    from nexus_worker.extract_decisions import extract_decisions
+
+    settings = Settings(_env_file=None)
+    with pytest.raises(RuntimeError, match="uuid"):
+        await extract_decisions({"settings": settings}, "not-a-uuid")
 
 
 async def test_sync_slack_requires_a_token() -> None:

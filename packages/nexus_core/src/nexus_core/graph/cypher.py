@@ -35,6 +35,8 @@ _EDGE_MERGE = (
 _RETRACT = (
     "MATCH ()-[e]->() "
     "WHERE e.org_id = $org_id AND $evidence_doc_id IN coalesce(e.evidence_doc_ids, []) "
+    f"AND NOT '{NodeLabel.DECISION.value}' IN labels(startNode(e)) "
+    f"AND NOT '{NodeLabel.DECISION.value}' IN labels(endNode(e)) "
     "SET e.evidence_doc_ids = [doc_id IN e.evidence_doc_ids WHERE doc_id <> $evidence_doc_id] "
     "WITH e "
     "WHERE size(e.evidence_doc_ids) = 0 AND e.valid_to IS NULL "
@@ -106,6 +108,18 @@ def neighbourhood_statement(
             "principals": list(principals),
         },
     )
+
+
+def merge_statements(
+    org_id: uuid.UUID,
+    evidence_doc_id: str,
+    nodes: tuple[GraphNode, ...],
+    edges: tuple[GraphEdge, ...],
+) -> tuple[GraphWrite, ...]:
+    """Merge nodes and edges. The caller chooses which facts to assert."""
+    statements = [_node_write(org_id, node) for node in nodes]
+    statements.extend(_edge_write(org_id, evidence_doc_id, edge) for edge in edges)
+    return tuple(statements)
 
 
 def neighbors_from_rows(rows: list[dict[str, object]]) -> list[GraphNeighbor]:

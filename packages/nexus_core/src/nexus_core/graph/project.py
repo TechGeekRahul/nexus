@@ -85,16 +85,13 @@ def _edge(
 
 
 def _person_node(source: GraphSource) -> GraphNode | None:
-    if not source.author_source or not source.author_external_id:
+    key = person_identity_key(source.author_source, source.author_external_id)
+    if key is None:
         return None
-    if not _safe_token(source.author_source) or not _safe_identity(source.author_external_id):
-        return None
-    handle = source.author_handle
-    name = handle if handle and "@" not in handle else None
     return GraphNode(
         label=NodeLabel.PERSON,
-        key=f"{source.author_source}:{source.author_external_id}",
-        name=name,
+        key=key,
+        name=person_display_name(source.author_handle),
         acl=source.acl,
     )
 
@@ -232,12 +229,33 @@ def _repo_node(source: GraphSource) -> GraphNode | None:
 
 
 def _repo_name(source: GraphSource) -> str | None:
-    for principal in source.acl:
+    return repo_from_acl(source.acl)
+
+
+def repo_from_acl(acl: tuple[str, ...]) -> str | None:
+    """The first safe ``github:repo:owner/name`` principal."""
+    for principal in acl:
         if not principal.startswith(_REPO_PREFIX):
             continue
         name = principal.removeprefix(_REPO_PREFIX)
         if _safe_repo(name):
             return name
+    return None
+
+
+def person_identity_key(source: str | None, external_id: str | None) -> str | None:
+    """The person key shared by document projection and decision edges."""
+    if not source or not external_id:
+        return None
+    if not _safe_token(source) or not _safe_identity(external_id):
+        return None
+    return f"{source}:{external_id}"
+
+
+def person_display_name(handle: str | None) -> str | None:
+    """A handle safe to show. An email is not copied into the name."""
+    if handle and "@" not in handle:
+        return handle
     return None
 
 
