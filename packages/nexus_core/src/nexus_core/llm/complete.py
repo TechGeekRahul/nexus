@@ -13,7 +13,9 @@ CompletionCall = Callable[..., Awaitable[object]]
 
 CANDIDATE_PROMPT = "decision_candidate_v1.txt"
 EXTRACT_PROMPT = "decision_extract_v1.txt"
-_PROMPTS = frozenset({CANDIDATE_PROMPT, EXTRACT_PROMPT})
+ASK_CLASSIFY_PROMPT = "ask_classify_v1.txt"
+ASK_ANSWER_PROMPT = "ask_answer_v1.txt"
+_PROMPTS = frozenset({CANDIDATE_PROMPT, EXTRACT_PROMPT, ASK_CLASSIFY_PROMPT, ASK_ANSWER_PROMPT})
 _ATTEMPTS = 2
 
 

@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import bindparam, func, select
@@ -25,10 +26,14 @@ TEXT_CANDIDATES = 40
 DEFAULT_RESULT_LIMIT = 8
 
 
-def vector_candidates_statement(*, limit: int = VECTOR_CANDIDATES) -> Select[Any]:
+def vector_candidates_statement(
+    *,
+    limit: int = VECTOR_CANDIDATES,
+    temporal: bool = False,
+) -> Select[Any]:
     """Nearest chunks whose ACL overlaps the caller's principals."""
     distance = Chunk.embedding.cosine_distance(bindparam("query_embedding")).label("distance")
-    return (
+    statement = (
         select(
             Chunk.id,
             Chunk.document_id,
@@ -39,14 +44,19 @@ def vector_candidates_statement(*, limit: int = VECTOR_CANDIDATES) -> Select[Any
             distance,
         )
         .join(Document, Document.id == Chunk.document_id)
-        .where(*_visible())
+        .where(*_visible(temporal=temporal))
         .where(Chunk.embedding.is_not(None))
         .order_by(distance)
         .limit(limit)
     )
+    return statement
 
 
-def text_candidates_statement(*, limit: int = TEXT_CANDIDATES) -> Select[Any]:
+def text_candidates_statement(
+    *,
+    limit: int = TEXT_CANDIDATES,
+    temporal: bool = False,
+) -> Select[Any]:
     """Full-text matches, ranked inside the same ACL filter."""
     tsquery = func.plainto_tsquery("english", bindparam("query_text"))
     rank = func.ts_rank(Chunk.tsv, tsquery).label("rank")
@@ -61,7 +71,7 @@ def text_candidates_statement(*, limit: int = TEXT_CANDIDATES) -> Select[Any]:
             rank,
         )
         .join(Document, Document.id == Chunk.document_id)
-        .where(*_visible())
+        .where(*_visible(temporal=temporal))
         .where(Chunk.tsv.op("@@")(tsquery))
         .order_by(rank.desc())
         .limit(limit)
@@ -77,6 +87,7 @@ async def search(
     query: str,
     principals: Sequence[str],
     limit: int = DEFAULT_RESULT_LIMIT,
+    as_of: datetime | None = None,
 ) -> list[RetrievedChunk]:
     """Embed the query, fuse vector and full-text hits, then rerank."""
     request = normalize_request(query, principals)
@@ -86,16 +97,19 @@ async def search(
     vectors = await embedder.embed([cleaned])
     if len(vectors) != 1 or len(vectors[0]) != EMBEDDING_DIMENSIONS:
         raise ValueError("embedding width is invalid")
-    shared = {"org_id": org_id, "principals": list(allowed)}
+    shared: dict[str, object] = {"org_id": org_id, "principals": list(allowed)}
+    temporal = as_of is not None
+    if as_of is not None:
+        shared["as_of"] = as_of
     vector_rows = (
         await session.execute(
-            vector_candidates_statement(),
+            vector_candidates_statement(temporal=temporal),
             {**shared, "query_embedding": vectors[0]},
         )
     ).all()
     text_rows = (
         await session.execute(
-            text_candidates_statement(),
+            text_candidates_statement(temporal=temporal),
             {**shared, "query_text": cleaned},
         )
     ).all()
@@ -129,9 +143,12 @@ def candidate_from_row(row: Sequence[object]) -> Candidate:
     )
 
 
-def _visible() -> tuple[Any, ...]:
-    return (
+def _visible(*, temporal: bool = False) -> tuple[Any, ...]:
+    filters: tuple[Any, ...] = (
         Document.deleted_at.is_(None),
         Chunk.org_id == bindparam("org_id"),
         Chunk.acl_principals.overlap(bindparam("principals")),
     )
+    if not temporal:
+        return filters
+    return (*filters, Chunk.valid_at <= bindparam("as_of"))
