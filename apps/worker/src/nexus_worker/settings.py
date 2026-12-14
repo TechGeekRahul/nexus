@@ -16,6 +16,7 @@ from nexus_core.observability import setup_logging, setup_telemetry
 from nexus_worker.extract_decisions import extract_decisions
 from nexus_worker.index_source import index_source
 from nexus_worker.project_source import project_source
+from nexus_worker.review_pull_request import resume_pull_request, review_pull_request
 from nexus_worker.sync_github import sync_github
 from nexus_worker.sync_slack import sync_slack
 
@@ -53,6 +54,8 @@ def worker_settings(settings: Settings | None = None) -> dict[str, Any]:
             index_source,
             project_source,
             extract_decisions,
+            review_pull_request,
+            resume_pull_request,
         ],
         "on_startup": startup,
         "on_shutdown": shutdown,

@@ -39,6 +39,8 @@ def test_worker_settings_use_the_configured_queue() -> None:
         "index_source",
         "project_source",
         "extract_decisions",
+        "review_pull_request",
+        "resume_pull_request",
     ]
     assert f"{mapping['queue_name']}:health-check" == "nexus:jobs:health-check"
 
@@ -77,6 +79,22 @@ async def test_project_source_requires_a_uuid() -> None:
     settings = Settings(_env_file=None)
     with pytest.raises(RuntimeError, match="uuid"):
         await project_source({"settings": settings}, "not-a-uuid")
+
+
+async def test_review_pull_request_checks_the_number_before_the_database() -> None:
+    from pydantic import SecretStr
+
+    from nexus_worker.review_pull_request import resume_pull_request, review_pull_request
+
+    settings = Settings(_env_file=None, github_token=SecretStr(""))
+    with pytest.raises(RuntimeError, match="pull number"):
+        await review_pull_request({"settings": settings}, "not-a-uuid", 0, ["billing/retry.py"])
+    with pytest.raises(RuntimeError, match="uuid"):
+        await review_pull_request({"settings": settings}, "not-a-uuid", 4, ["billing/retry.py"])
+    with pytest.raises(RuntimeError, match="token"):
+        await resume_pull_request({"settings": settings}, "not-a-uuid", True, "ada")
+    with pytest.raises(RuntimeError, match="uuid"):
+        await resume_pull_request({"settings": settings}, "not-a-uuid", False, "ada")
 
 
 async def test_extract_decisions_requires_a_uuid() -> None:
