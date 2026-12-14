@@ -11,6 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from nexus_api.resources import Resources
 from nexus_api.routes.auth import router as auth_router
 from nexus_api.routes.health import router as health_router
+from nexus_api.routes.jira import router as jira_router
 from nexus_api.routes.slack import router as slack_router
 from nexus_api.routes.workspace import router as workspace_router
 from nexus_core.auth.bootstrap import ensure_admin
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(slack_router)
+    app.include_router(jira_router)
     app.include_router(auth_router)
     app.include_router(workspace_router)
     if settings.otel_enabled:

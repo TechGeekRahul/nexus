@@ -115,6 +115,31 @@ def test_slack_reply_is_authored_and_discussed_in_the_parent_thread() -> None:
     assert discussed.target.key == "slack:C123:1700000000.000100"
 
 
+def test_a_jira_comment_discusses_its_ticket() -> None:
+    ticket = _source(
+        kind=DocumentKind.JIRA_TICKET,
+        external_id="jira:10001",
+        acl=("jira:project:BILL",),
+        author_source="jira",
+        author_external_id="abc",
+        author_handle="ada",
+        title="Retry cap",
+    )
+    comment = _source(
+        kind=DocumentKind.JIRA_COMMENT,
+        external_id="jira_comment:20002",
+        acl=("jira:project:BILL",),
+        metadata={"issue_external_id": "jira:10001"},
+        author_source="jira",
+        author_external_id="abc",
+        author_handle="ada",
+    )
+    assert _node(project_document(ticket), NodeLabel.TICKET).key == "jira:jira:10001"
+    edges = project_edges(comment, project_document(comment))
+    discussed = next(edge for edge in edges if edge.type is EdgeType.DISCUSSED_IN)
+    assert discussed.target.key == "jira:jira:10001"
+
+
 def test_explicit_pull_url_is_a_reference_and_a_bare_number_is_not() -> None:
     source = _source(
         kind=DocumentKind.ISSUE,

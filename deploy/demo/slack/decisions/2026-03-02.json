@@ -1,0 +1,16 @@
+[
+  {
+    "type": "message",
+    "user": "U0ADA",
+    "text": "Billing retries should stop at three. A fourth attempt hides a stuck invoice. https://github.com/nexus-demo/billing/issues/12",
+    "ts": "1740000000.000100",
+    "reply_count": 1
+  },
+  {
+    "type": "message",
+    "user": "U0MINA",
+    "text": "Agreed. Checkout ships behind a flag until that cap is live. https://github.com/nexus-demo/billing/pull/18",
+    "ts": "1740000060.000100",
+    "thread_ts": "1740000000.000100"
+  }
+]

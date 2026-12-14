@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     jira_base_url: str = ""
     jira_email: str = ""
     jira_api_token: SecretStr = SecretStr("")
+    jira_webhook_secret: SecretStr = SecretStr("")
 
     web_origin: str = "http://localhost:3000"
     session_secret: SecretStr = SecretStr("nexus_dev_session")

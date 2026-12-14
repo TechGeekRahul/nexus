@@ -19,6 +19,7 @@ from nexus_worker.index_source import index_source
 from nexus_worker.project_source import project_source
 from nexus_worker.review_pull_request import resume_pull_request, review_pull_request
 from nexus_worker.sync_github import sync_github
+from nexus_worker.sync_jira import sync_jira
 from nexus_worker.sync_slack import sync_slack
 
 log = structlog.get_logger()
@@ -52,6 +53,7 @@ def worker_settings(settings: Settings | None = None) -> dict[str, Any]:
             ping,
             sync_github,
             sync_slack,
+            sync_jira,
             index_source,
             project_source,
             extract_decisions,

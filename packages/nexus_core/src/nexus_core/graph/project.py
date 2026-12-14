@@ -127,6 +127,8 @@ def _parent_node(source: GraphSource) -> GraphNode | None:
         return _numbered(NodeLabel.PULL_REQUEST, repo, "pull", source, "pull_number")
     if source.kind is DocumentKind.SLACK_MESSAGE:
         return _slack_parent(source)
+    if source.kind is DocumentKind.JIRA_COMMENT:
+        return _jira_parent(source)
     return None
 
 
@@ -184,6 +186,21 @@ def _slack_parent(source: GraphSource) -> GraphNode | None:
     return GraphNode(
         label=NodeLabel.THREAD,
         key=f"slack:{channel}:{thread_ts}",
+        name=None,
+        acl=source.acl,
+    )
+
+
+def _jira_parent(source: GraphSource) -> GraphNode | None:
+    external_id = source.metadata.get("issue_external_id")
+    if not isinstance(external_id, str) or not external_id.startswith("jira:"):
+        return None
+    issue_id = external_id.removeprefix("jira:")
+    if not issue_id.isascii() or not issue_id.isdigit():
+        return None
+    return GraphNode(
+        label=NodeLabel.TICKET,
+        key=f"jira:{external_id}",
         name=None,
         acl=source.acl,
     )

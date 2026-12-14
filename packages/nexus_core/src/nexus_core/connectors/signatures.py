@@ -8,6 +8,7 @@ GITHUB_SIGNATURE_HEADER = "x-hub-signature-256"
 SLACK_SIGNATURE_HEADER = "x-slack-signature"
 SLACK_TIMESTAMP_HEADER = "x-slack-request-timestamp"
 SLACK_SIGNATURE_MAX_AGE_SECONDS = 5 * 60
+JIRA_SIGNATURE_HEADER = "x-hub-signature"
 
 
 def verify_github_signature(body: bytes, signature_header: str | None, secret: str) -> bool:
@@ -39,6 +40,14 @@ def verify_slack_signature(
     signed = b"v0:" + timestamp.encode("ascii") + b":" + body
     digest = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
     return _signatures_match(f"v0={digest}", signature_header)
+
+
+def verify_jira_signature(body: bytes, signature_header: str | None, secret: str) -> bool:
+    """Return whether ``signature_header`` is Jira's HMAC-SHA256 of the raw body."""
+    if not secret or signature_header is None or not signature_header.startswith("sha256="):
+        return False
+    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return _signatures_match(digest, signature_header.removeprefix("sha256="))
 
 
 def _signatures_match(expected: str, presented: str) -> bool:

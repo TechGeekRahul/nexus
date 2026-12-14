@@ -13,7 +13,11 @@ from nexus_core.connectors.github import (
     GithubRateLimitError,
     HttpxGithubTransport,
 )
-from nexus_core.connectors.signatures import verify_github_signature, verify_slack_signature
+from nexus_core.connectors.signatures import (
+    verify_github_signature,
+    verify_jira_signature,
+    verify_slack_signature,
+)
 from nexus_core.connectors.slack import (
     HttpxSlackTransport,
     SlackApiError,
@@ -40,5 +44,6 @@ __all__ = [
     "content_hash",
     "read_slack_webhook",
     "verify_github_signature",
+    "verify_jira_signature",
     "verify_slack_signature",
 ]

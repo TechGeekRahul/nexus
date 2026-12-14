@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f deploy/docker-compose.yml
 
-.PHONY: up down logs lint typecheck test migrate eval fmt observability
+.PHONY: up down logs lint typecheck test migrate eval fmt observability demo
 
 up:
 	$(COMPOSE) up -d --build
@@ -32,6 +32,9 @@ migrate:
 
 eval:
 	uv run python -m evals.run_evals
+
+demo:
+	uv run python -m nexus_core.demo
 
 fmt:
 	uv run ruff format .
