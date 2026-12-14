@@ -121,6 +121,19 @@ services:
       NEXUS_LANGFUSE_ENABLED: "false"
       NEXUS_LANGFUSE_HOST: http://langfuse-web:3000
       NEXUS_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      NEXUS_WEB_ORIGIN: "${NEXUS_WEB_ORIGIN:-http://localhost:3000}"
+      NEXUS_SESSION_SECRET: "${NEXUS_SESSION_SECRET:-nexus_dev_session}"
+      NEXUS_ADMIN_EMAIL: "${NEXUS_ADMIN_EMAIL:-}"
+      NEXUS_ADMIN_PASSWORD: "${NEXUS_ADMIN_PASSWORD:-}"
+      NEXUS_ADMIN_PRINCIPALS: "${NEXUS_ADMIN_PRINCIPALS:-org:*}"
+      NEXUS_GITHUB_TOKEN: "${NEXUS_GITHUB_TOKEN:-}"
+      NEXUS_GITHUB_WEBHOOK_SECRET: "${NEXUS_GITHUB_WEBHOOK_SECRET:-}"
+      NEXUS_SLACK_BOT_TOKEN: "${NEXUS_SLACK_BOT_TOKEN:-}"
+      NEXUS_SLACK_SIGNING_SECRET: "${NEXUS_SLACK_SIGNING_SECRET:-}"
+      NEXUS_JIRA_BASE_URL: "${NEXUS_JIRA_BASE_URL:-}"
+      NEXUS_JIRA_EMAIL: "${NEXUS_JIRA_EMAIL:-}"
+      NEXUS_JIRA_API_TOKEN: "${NEXUS_JIRA_API_TOKEN:-}"
+      NEXUS_JIRA_WEBHOOK_SECRET: "${NEXUS_JIRA_WEBHOOK_SECRET:-}"
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:
@@ -153,13 +166,28 @@ services:
     command: ["arq", "nexus_worker.settings.WorkerSettings"]
     environment:
       NEXUS_ENV: local
+      NEXUS_DATABASE_URL: postgresql+asyncpg://nexus:nexus@postgres:5432/nexus
+      NEXUS_NEO4J_URI: bolt://neo4j:7687
+      NEXUS_NEO4J_USER: neo4j
+      NEXUS_NEO4J_PASSWORD: nexus_dev_password
       NEXUS_REDIS_URL: redis://redis:6379/0
       NEXUS_REDIS_QUEUE_NAME: nexus:arq
       NEXUS_OTEL_ENABLED: "false"
       NEXUS_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      NEXUS_GITHUB_TOKEN: "${NEXUS_GITHUB_TOKEN:-}"
+      NEXUS_SLACK_BOT_TOKEN: "${NEXUS_SLACK_BOT_TOKEN:-}"
+      NEXUS_SLACK_SIGNING_SECRET: "${NEXUS_SLACK_SIGNING_SECRET:-}"
+      NEXUS_JIRA_BASE_URL: "${NEXUS_JIRA_BASE_URL:-}"
+      NEXUS_JIRA_EMAIL: "${NEXUS_JIRA_EMAIL:-}"
+      NEXUS_JIRA_API_TOKEN: "${NEXUS_JIRA_API_TOKEN:-}"
+      NEXUS_JIRA_WEBHOOK_SECRET: "${NEXUS_JIRA_WEBHOOK_SECRET:-}"
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
