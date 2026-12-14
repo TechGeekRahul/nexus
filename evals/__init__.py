@@ -1,1 +1,1 @@
-"""Eval harness. Labelled datasets come later."""
+"""Eval harness. The scorecard grades labelled questions."""

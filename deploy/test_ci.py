@@ -33,6 +33,7 @@ def test_ci_checks_python_and_web_on_pull_requests() -> None:
     assert "uv run ruff format --check ." in python_commands
     assert "uv run mypy" in python_commands
     assert "uv run pytest" in python_commands
+    assert "uv run python -m evals.run_evals" in python_commands
 
     web_commands = _runs(jobs["web"])
     assert "npm ci" in web_commands

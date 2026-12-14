@@ -31,7 +31,7 @@ migrate:
 	uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade head
 
 eval:
-	uv run python evals/run_evals.py
+	uv run python -m evals.run_evals
 
 fmt:
 	uv run ruff format .

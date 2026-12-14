@@ -1,0 +1,4 @@
+{"id":"retry-cap","question":"Why do we cap billing retries at three?","source_id":"00000000-0000-0000-0000-000000000008","quote":"Cap retries at three.","answer":"We cap retries at three.","url":"https://example.test/pull/4","title":"Retry budget"}
+{"id":"feature-flag","question":"Why is the new checkout behind a flag?","source_id":"00000000-0000-0000-0000-000000000009","quote":"Ship checkout behind a flag.","answer":"Checkout ships behind a flag.","url":"https://example.test/issue/9","title":"Checkout flag"}
+{"id":"audit-log","question":"Why is the audit log append-only?","source_id":"00000000-0000-0000-0000-00000000000a","quote":"The audit log rejects updates.","answer":"The audit log rejects updates.","url":"https://example.test/discussion/2","title":"Audit log"}
+{"id":"wifi","question":"What is the office wifi password?","source_id":"","quote":"","answer":""}
