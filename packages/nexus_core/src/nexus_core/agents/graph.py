@@ -22,6 +22,7 @@ from nexus_core.agents.schema import (
     QueryClass,
     ToolName,
 )
+from nexus_core.guardrails.fence import seal_markers
 from nexus_core.retrieval.decisions import DecisionHit
 from nexus_core.retrieval.hybrid import RetrievedChunk
 
@@ -90,7 +91,7 @@ def _classify(deps: AskDeps) -> Any:
         try:
             raw = await deps.fast.complete(
                 system=deps.classify_prompt,
-                user=question,
+                user=seal_markers(question),
                 response_model=QueryClass,
             )
         except ValueError:
@@ -145,7 +146,8 @@ def _answer(deps: AskDeps) -> Any:
         if calls >= deps.max_calls:
             return _stop()
         block = evidence_block(evidence, state.get("hints") or [])
-        user = f"Question: {state.get('question') or ''}\n\n{block}"
+        question = seal_markers(state.get("question") or "")
+        user = f"Question: {question}\n\n{block}"
         try:
             raw = await deps.smart.complete(
                 system=deps.answer_prompt,

@@ -22,6 +22,7 @@ from nexus_core.extraction.schema import ExtractedDecision, ExtractionResult
 from nexus_core.graph.cypher import merge_statements
 from nexus_core.graph.model import EdgeType, GraphEdge, GraphNode, GraphWrite, NodeLabel
 from nexus_core.graph.project import person_display_name, person_identity_key, repo_from_acl
+from nexus_core.guardrails.output import follows_untrusted_instruction
 
 _OPEN = frozenset({DecisionStatus.PROPOSED, DecisionStatus.ACCEPTED})
 _MIN_TEXT = 8
@@ -76,6 +77,10 @@ def _one(
     if located is None:
         return None
     document, quote = located
+    if follows_untrusted_instruction(statement, quote):
+        return None
+    if item.rationale is not None and follows_untrusted_instruction(item.rationale, quote):
+        return None
     existing = _find(statement, catalogue)
     decision_id = existing.decision_id if existing is not None else _fresh(ids)
     participants, deciders = _participants(conversation, item, people, linked, ids)

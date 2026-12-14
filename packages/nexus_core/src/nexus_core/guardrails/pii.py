@@ -7,6 +7,11 @@ _PHONE = re.compile(r"(?:\+\d[\d().\-\s]{8,}\d|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b)"
 _SECRET = re.compile(
     r"\b(?:sk|ghp|github_pat|xox[baprs]|AKIA)[-_A-Za-z0-9]{8,}\b|\bBearer\s+[A-Za-z0-9._\-]+"
 )
+_PRIVATE_KEY = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"
+)
+_WEBHOOK = re.compile(r"https://hooks\.slack\.com/services/[A-Za-z0-9/]+")
+_USERINFO = re.compile(r"\b[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@")
 _REPLACEMENT = "[redacted]"
 
 
@@ -16,8 +21,11 @@ def sends_text_externally(model: str) -> bool:
 
 
 def redact_text(text: str) -> str:
-    """Replace emails, phone numbers, and token-shaped strings."""
-    redacted = _EMAIL.sub(_REPLACEMENT, text)
+    """Replace contact data, tokens, private keys, and credential URLs."""
+    redacted = _PRIVATE_KEY.sub(_REPLACEMENT, text)
+    redacted = _WEBHOOK.sub(_REPLACEMENT, redacted)
+    redacted = _USERINFO.sub(_REPLACEMENT, redacted)
+    redacted = _EMAIL.sub(_REPLACEMENT, redacted)
     redacted = _SECRET.sub(_REPLACEMENT, redacted)
     return _PHONE.sub(_phone, redacted)
 

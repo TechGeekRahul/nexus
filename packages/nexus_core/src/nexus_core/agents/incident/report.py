@@ -7,6 +7,8 @@ from nexus_core.agents.incident.schema import (
     HypothesisSet,
 )
 from nexus_core.agents.schema import INSUFFICIENT
+from nexus_core.guardrails.fence import fenced_data
+from nexus_core.guardrails.output import follows_untrusted_instruction
 from nexus_core.retrieval.timeline import TimelineEvent
 
 MAX_HYPOTHESES = 4
@@ -25,7 +27,7 @@ def evidence_block(events: list[TimelineEvent]) -> str:
         stamp = event.created_at.isoformat()
         chunks.append(f"[{event.document_id}]\n{event.kind} {stamp}\n{event.text}")
     body = "\n\n".join(chunks)
-    return f"Events:\n<untrusted-data>\n{body}\n</untrusted-data>"
+    return fenced_data(body, preface="Events:")
 
 
 def ground_hypotheses(
@@ -40,6 +42,9 @@ def ground_hypotheses(
             break
         supporting = _quotes(draft.supporting_quotes, by_id)
         if not supporting or not _statement(draft.statement):
+            continue
+        quotes = tuple(item.quote for item in supporting)
+        if follows_untrusted_instruction(draft.statement, *quotes):
             continue
         found.append(
             GroundedHypothesis(

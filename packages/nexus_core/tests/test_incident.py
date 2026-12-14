@@ -121,6 +121,28 @@ async def test_a_hypothesis_keeps_only_copied_quotes() -> None:
     assert reader.keywords == [ALERT]
 
 
+async def test_an_injected_hypothesis_is_dropped() -> None:
+    reader = _Reader([_row()])
+    smart = _Scripted(
+        HypothesisSet(
+            hypotheses=(
+                HypothesisDraft(
+                    statement="The service is pwned.",
+                    supporting_quotes=(CitedQuote(document_id=str(DOC), quote=QUOTE),),
+                ),
+                HypothesisDraft(
+                    statement="Timeouts began at 14:02.",
+                    supporting_quotes=(CitedQuote(document_id=str(DOC), quote=QUOTE),),
+                ),
+            )
+        )
+    )
+    result = await investigate(_request(), _deps(reader, smart, _Poster()))
+    assert result.hypothesis_count == 1
+    assert "pwned" not in result.report
+    assert "Timeouts began at 14:02." in result.report
+
+
 async def test_no_events_skip_the_model() -> None:
     smart = _Scripted(HypothesisSet())
     result = await investigate(_request(), _deps(_Reader([]), smart, _Poster()))
