@@ -31,8 +31,11 @@ class PostgresActionGate:
         payload: dict[str, object],
         actor: str,
         trace_id: str | None,
+        action_type: str = GITHUB_PR_COMMENT,
     ) -> uuid.UUID:
-        existing = (await self._session.scalars(pending_action_statement(org_id, target))).first()
+        existing = (
+            await self._session.scalars(pending_action_statement(org_id, target, action_type))
+        ).first()
         if existing is not None:
             return existing
         action_id = uuid.uuid4()
@@ -43,6 +46,7 @@ class PostgresActionGate:
                 target=target,
                 payload=payload,
                 trace_id=trace_id,
+                action_type=action_type,
             )
         )
         await self._audit(

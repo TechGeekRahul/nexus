@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from nexus_core.actions.status import next_status
+from nexus_core.actions.targets import GITHUB_PR_COMMENT
 from nexus_core.db.enums import ActionStatus
 
 
@@ -15,6 +16,7 @@ class MemoryAction:
     payload: dict[str, object]
     status: ActionStatus
     trace_id: str | None
+    action_type: str = GITHUB_PR_COMMENT
 
 
 @dataclass
@@ -41,11 +43,13 @@ class MemoryActionGate:
         payload: dict[str, object],
         actor: str,
         trace_id: str | None,
+        action_type: str = GITHUB_PR_COMMENT,
     ) -> uuid.UUID:
         for action in self.actions.values():
             if (
                 action.org_id == org_id
                 and action.target == target
+                and action.action_type == action_type
                 and action.status is ActionStatus.PENDING_APPROVAL
             ):
                 return action.action_id
@@ -57,6 +61,7 @@ class MemoryActionGate:
             payload=dict(payload),
             status=ActionStatus.PENDING_APPROVAL,
             trace_id=trace_id,
+            action_type=action_type,
         )
         self._audit(org_id, actor, "action_proposed", target, action_id)
         return action_id

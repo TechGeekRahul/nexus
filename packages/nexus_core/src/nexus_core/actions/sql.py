@@ -13,11 +13,15 @@ from nexus_core.db.enums import ActionStatus
 from nexus_core.db.models import Action, AuditLog
 
 
-def pending_action_statement(org_id: uuid.UUID, target: str) -> Select[uuid.UUID]:
-    """The open approval for this pull request, if one already exists."""
+def pending_action_statement(
+    org_id: uuid.UUID,
+    target: str,
+    action_type: str = GITHUB_PR_COMMENT,
+) -> Select[uuid.UUID]:
+    """The open approval for this target, if one already exists."""
     return select(Action.id).where(
         Action.org_id == org_id,
-        Action.type == GITHUB_PR_COMMENT,
+        Action.type == action_type,
         Action.target == target,
         Action.status == ActionStatus.PENDING_APPROVAL,
     )
@@ -30,11 +34,12 @@ def insert_action_statement(
     target: str,
     payload: dict[str, object],
     trace_id: str | None,
+    action_type: str = GITHUB_PR_COMMENT,
 ) -> Insert:
     return pg_insert(Action).values(
         id=action_id,
         org_id=org_id,
-        type=GITHUB_PR_COMMENT,
+        type=action_type,
         target=target,
         payload_json=payload,
         status=ActionStatus.PENDING_APPROVAL,

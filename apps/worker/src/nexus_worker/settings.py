@@ -14,6 +14,7 @@ from arq.connections import RedisSettings
 from nexus_core.config import Settings, get_settings
 from nexus_core.observability import setup_logging, setup_telemetry
 from nexus_worker.extract_decisions import extract_decisions
+from nexus_worker.incident_timeline import incident_timeline
 from nexus_worker.index_source import index_source
 from nexus_worker.project_source import project_source
 from nexus_worker.review_pull_request import resume_pull_request, review_pull_request
@@ -56,6 +57,7 @@ def worker_settings(settings: Settings | None = None) -> dict[str, Any]:
             extract_decisions,
             review_pull_request,
             resume_pull_request,
+            incident_timeline,
         ],
         "on_startup": startup,
         "on_shutdown": shutdown,
