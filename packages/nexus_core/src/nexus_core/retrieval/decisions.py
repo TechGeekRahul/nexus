@@ -15,6 +15,8 @@ from nexus_core.retrieval.hybrid import normalize_request
 
 DECISION_CANDIDATES = 16
 DECISION_LIMIT = 8
+VISIBLE_CANDIDATES = 80
+VISIBLE_LIMIT = 40
 
 
 class DecisionHit:
@@ -99,6 +101,52 @@ async def lookup_decisions(
         params["as_of"] = as_of
     rows = (
         await session.execute(decision_lookup_statement(temporal=as_of is not None), params)
+    ).all()
+    return decision_hits_from_rows(rows, limit=limit)
+
+
+def visible_decisions_statement() -> Select[
+    uuid.UUID, str, DecisionStatus, str, str | None, str | None
+]:
+    """Decisions the caller can read, newest first. There is no search text."""
+    return (
+        select(
+            Decision.id,
+            Decision.statement,
+            Decision.status,
+            DecisionEvidence.quote,
+            Document.url,
+            Document.title,
+        )
+        .join(DecisionEvidence, DecisionEvidence.decision_id == Decision.id)
+        .join(Document, Document.id == DecisionEvidence.document_id)
+        .where(
+            Decision.org_id == bindparam("org_id"),
+            Document.org_id == bindparam("org_id"),
+            Document.deleted_at.is_(None),
+            Document.acl_principals.overlap(bindparam("principals")),
+        )
+        .order_by(Decision.decided_at.desc().nulls_last(), Decision.id)
+        .limit(VISIBLE_CANDIDATES)
+    )
+
+
+async def list_visible_decisions(
+    session: AsyncSession,
+    *,
+    org_id: uuid.UUID,
+    principals: Sequence[str],
+    limit: int = VISIBLE_LIMIT,
+) -> list[DecisionHit]:
+    """Return decisions inside the ACL. An empty ACL runs no query."""
+    allowed = tuple(item.strip() for item in principals if item.strip())
+    if not allowed or limit < 1:
+        return []
+    rows = (
+        await session.execute(
+            visible_decisions_statement(),
+            {"org_id": org_id, "principals": list(allowed)},
+        )
     ).all()
     return decision_hits_from_rows(rows, limit=limit)
 

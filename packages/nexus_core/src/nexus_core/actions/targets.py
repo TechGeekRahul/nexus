@@ -2,6 +2,7 @@
 
 GITHUB_PR_COMMENT = "github_pr_comment"
 GITHUB_ISSUE = "github_issue"
+POSTABLE_ACTIONS = frozenset({GITHUB_PR_COMMENT, GITHUB_ISSUE})
 
 
 def safe_github_repo(owner: str, repo: str) -> bool:

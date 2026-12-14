@@ -38,10 +38,27 @@ export default function Home() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>This deployment</CardTitle>
-          <CardDescription>The interface is a placeholder. The API is at {base}.</CardDescription>
+          <CardTitle>Workspace</CardTitle>
+          <CardDescription>
+            Sign in, then ask a question, read decisions, or approve a comment. The API is at{" "}
+            {base}.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
+          <div className="flex flex-wrap gap-2">
+            <Button nativeButton={false} render={<a href="/login" />}>
+              Sign in
+            </Button>
+            <Button nativeButton={false} variant="outline" render={<a href="/ask" />}>
+              Ask
+            </Button>
+            <Button nativeButton={false} variant="outline" render={<a href="/decisions" />}>
+              Decisions
+            </Button>
+            <Button nativeButton={false} variant="outline" render={<a href="/approvals" />}>
+              Approvals
+            </Button>
+          </div>
           <ul className="flex flex-col gap-4">
             {services.map((service) => (
               <li key={service.name}>

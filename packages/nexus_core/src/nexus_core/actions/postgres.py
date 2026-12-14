@@ -13,7 +13,7 @@ from nexus_core.actions.sql import (
     pending_action_statement,
 )
 from nexus_core.actions.status import next_status
-from nexus_core.actions.targets import GITHUB_PR_COMMENT
+from nexus_core.actions.targets import GITHUB_PR_COMMENT, POSTABLE_ACTIONS
 from nexus_core.db.models import Action
 
 
@@ -56,6 +56,7 @@ class PostgresActionGate:
             target=target,
             action_id=action_id,
             trace_id=trace_id,
+            action_type=action_type,
         )
         await self._session.commit()
         return action_id
@@ -73,7 +74,7 @@ class PostgresActionGate:
 
     async def _move(self, action_id: uuid.UUID, event: str, audit_event: str, actor: str) -> None:
         action = await self._session.get(Action, action_id)
-        if action is None or action.type != GITHUB_PR_COMMENT:
+        if action is None or action.type not in POSTABLE_ACTIONS:
             raise ValueError("action cannot change")
         status = next_status(action.status, event)
         result = cast(
@@ -92,6 +93,7 @@ class PostgresActionGate:
             target=action.target,
             action_id=action_id,
             trace_id=action.trace_id,
+            action_type=action.type,
         )
         await self._session.commit()
 
@@ -104,6 +106,7 @@ class PostgresActionGate:
         target: str,
         action_id: uuid.UUID,
         trace_id: str | None,
+        action_type: str,
     ) -> None:
         await self._session.execute(
             insert_audit_statement(
@@ -114,5 +117,6 @@ class PostgresActionGate:
                 target=target,
                 action_id=action_id,
                 trace_id=trace_id,
+                action_type=action_type,
             )
         )

@@ -56,9 +56,10 @@ def insert_audit_statement(
     target: str,
     action_id: uuid.UUID,
     trace_id: str | None,
+    action_type: str = GITHUB_PR_COMMENT,
 ) -> Insert:
     """Audit details name the action. They do not copy the comment."""
-    details: dict[str, Any] = {"action_id": str(action_id), "type": GITHUB_PR_COMMENT}
+    details: dict[str, Any] = {"action_id": str(action_id), "type": action_type}
     return pg_insert(AuditLog).values(
         id=audit_id,
         org_id=org_id,

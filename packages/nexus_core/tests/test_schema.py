@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "decisions",
     "documents",
     "identities",
+    "login_accounts",
     "orgs",
     "people",
     "sources",
@@ -100,3 +101,4 @@ def test_revision_chain_starts_at_the_extension() -> None:
         chain[revision] = down
     assert chain["0001_vector"] is None
     assert chain["0002_schema"] == "0001_vector"
+    assert chain["0003_login"] == "0002_schema"

@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     jira_email: str = ""
     jira_api_token: SecretStr = SecretStr("")
 
+    web_origin: str = "http://localhost:3000"
+    session_secret: SecretStr = SecretStr("nexus_dev_session")
+    admin_email: str = ""
+    admin_password: SecretStr = SecretStr("")
+    admin_principals: str = "org:*"
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
