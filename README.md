@@ -44,6 +44,8 @@ export NEXUS_ADMIN_PASSWORD=choose-a-long-password
 export NEXUS_ADMIN_PRINCIPALS=github:repo:owner/name
 ```
 
+
+
 ### 2. Start the stack
 
 ```bash
@@ -62,14 +64,16 @@ uv run --package nexus-core alembic -c packages/nexus_core/alembic.ini upgrade h
 
 ### 3. Open it
 
-| What | Where |
-| --- | --- |
-| Web app | http://localhost:3000 |
-| API liveness | http://localhost:8000/healthz |
-| API readiness | http://localhost:8000/readyz |
-| Neo4j browser | http://localhost:7474 |
 
-Sign in at http://localhost:3000/login with the administrator email and password. Then use Ask, Decisions, and Approvals.
+| What          | Where                                                          |
+| ------------- | -------------------------------------------------------------- |
+| Web app       | [http://localhost:3000](http://localhost:3000)                 |
+| API liveness  | [http://localhost:8000/healthz](http://localhost:8000/healthz) |
+| API readiness | [http://localhost:8000/readyz](http://localhost:8000/readyz)   |
+| Neo4j browser | [http://localhost:7474](http://localhost:7474)                 |
+
+
+Sign in at [http://localhost:3000/login](http://localhost:3000/login) with the administrator email and password. Then use Ask, Decisions, and Approvals.
 
 `/healthz` means the API process is up. `/readyz` returns 200 only when Postgres, Neo4j, and Redis all answer.
 
@@ -85,9 +89,11 @@ Logs:
 make logs
 ```
 
+
+
 ### Answers need a local model
 
-The default models are Ollama on the host, at http://localhost:11434:
+The default models are Ollama on the host, at [http://localhost:11434](http://localhost:11434):
 
 - `llama3.2` for fast steps
 - `llama3.1` for answers and extraction
@@ -125,6 +131,8 @@ flowchart LR
   choice --> posted[GitHub comment or issue is posted]
 ```
 
+
+
 The approve button sends only "approved" or "rejected". The text that gets posted is the text already stored. A reject does not call GitHub.
 
 ## How a source becomes an answer
@@ -134,13 +142,15 @@ flowchart TD
   sources[GitHub, Slack, and Jira] --> sync[Sync and webhooks]
   sync --> documents[Documents]
   documents --> search[Chunks, search, and rerank]
-  documents --> graph[Temporal graph]
+  documents --> temporal[Temporal graph]
   documents --> extracted[Decisions with quotes]
   search --> answer[Ask agent]
-  graph --> answer
+  temporal --> answer
   extracted --> answer
   answer --> cited[Reply with citations]
 ```
+
+
 
 Search, the graph, and decisions are filtered by the signed-in person's principals before any text reaches the model. A quote is kept only when it was copied from that evidence.
 
@@ -153,16 +163,20 @@ flowchart LR
   person --> posted[Posted with the stored text]
 ```
 
+
+
 A pull-request webhook does not start this draft by itself. Run the review job, then approve it in the app. An incident report can hold a GitHub issue the same way.
 
 ## Pages and routes
 
-| Page | Route | What it does |
-| --- | --- | --- |
-| Sign in | `/login` | Email and password for the administrator |
-| Ask | `/ask` | Question in, cited answer out |
+
+| Page      | Route        | What it does                              |
+| --------- | ------------ | ----------------------------------------- |
+| Sign in   | `/login`     | Email and password for the administrator  |
+| Ask       | `/ask`       | Question in, cited answer out             |
 | Decisions | `/decisions` | Decisions that account is allowed to read |
-| Approvals | `/approvals` | Pending GitHub comments and issues |
+| Approvals | `/approvals` | Pending GitHub comments and issues        |
+
 
 The matching API routes are `POST /auth/login`, `POST /ask`, `GET /decisions`, and `GET /actions`. Webhooks are `POST /webhooks/slack` and `POST /webhooks/jira`.
 
@@ -184,7 +198,7 @@ Langfuse is optional:
 make observability
 ```
 
-That UI is http://localhost:3001. It is a separate database from NEXUS.
+That UI is [http://localhost:3001](http://localhost:3001). It is a separate database from NEXUS.
 
 ## Layout
 
@@ -211,31 +225,36 @@ Design notes:
 - [0010](docs/adr/0010-demo-corpus.md) demo corpus
 - [0011](docs/adr/0011-jira.md) Jira
 
+
+
 ## What has been built
 
-| Step | What landed | Status |
-| --- | --- | --- |
-| 1 | uv workspace, ruff, mypy, pytest | Done |
-| 2 | Settings and `.env.example` | Done |
-| 3 | `/healthz`, `/readyz`, JSON logs | Done |
-| 4 | arq worker | Done |
-| 5 | Alembic migration for pgvector | Done |
-| 6 | Next.js app | Done |
-| 7 | Docker Compose and Makefile | Done |
-| 8 | GitHub Actions | Done |
-| 9 | Postgres tables | Done |
-| 10 | Connector contract and webhook signatures | Done |
-| 11 | GitHub connector | Done |
-| 12 | Document upserts and GitHub sync | Done |
-| 13 | Slack connector | Done |
-| 14 | Chunking, embeddings, and hybrid retrieval | Done |
-| 15 | Temporal graph | Done |
-| 16 | Decision extraction | Done |
-| 17 | Cited ask agent | Done |
-| 18 | Approval-gated change-impact review | Done |
-| 19 | Incident timeline and approval-gated issue | Done |
-| 20 | Login and the ask, decisions, and approvals pages | Done |
-| 21 | Labelled-question scorecard | Done |
-| 22 | Safety checks on untrusted text | Done |
-| 23 | Replayable sample project and Slack export | Done |
-| 24 | Jira issues, comments, and signed webhooks | Done |
+
+| Step | What landed                                       | Status |
+| ---- | ------------------------------------------------- | ------ |
+| 1    | uv workspace, ruff, mypy, pytest                  | Done   |
+| 2    | Settings and `.env.example`                       | Done   |
+| 3    | `/healthz`, `/readyz`, JSON logs                  | Done   |
+| 4    | arq worker                                        | Done   |
+| 5    | Alembic migration for pgvector                    | Done   |
+| 6    | Next.js app                                       | Done   |
+| 7    | Docker Compose and Makefile                       | Done   |
+| 8    | GitHub Actions                                    | Done   |
+| 9    | Postgres tables                                   | Done   |
+| 10   | Connector contract and webhook signatures         | Done   |
+| 11   | GitHub connector                                  | Done   |
+| 12   | Document upserts and GitHub sync                  | Done   |
+| 13   | Slack connector                                   | Done   |
+| 14   | Chunking, embeddings, and hybrid retrieval        | Done   |
+| 15   | Temporal graph                                    | Done   |
+| 16   | Decision extraction                               | Done   |
+| 17   | Cited ask agent                                   | Done   |
+| 18   | Approval-gated change-impact review               | Done   |
+| 19   | Incident timeline and approval-gated issue        | Done   |
+| 20   | Login and the ask, decisions, and approvals pages | Done   |
+| 21   | Labelled-question scorecard                       | Done   |
+| 22   | Safety checks on untrusted text                   | Done   |
+| 23   | Replayable sample project and Slack export        | Done   |
+| 24   | Jira issues, comments, and signed webhooks        | Done   |
+
+
